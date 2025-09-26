@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>הולכים למכולת – חשבון שימושי</title>
+<style>
+  /* בסיס נקי */
+  html,body{height:100%;}
+  body{
+    margin:0; background:#f7f7fb; color:#1f2937;
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Heebo,Arial;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .app{width:min(1100px,100%); padding:16px;}
+  .card{background:#ffffff; border-radius:18px; box-shadow:0 10px 30px rgba(0,0,0,.08); padding:18px;}
+  h1{margin:0 0 8px; font-weight:800; font-size:clamp(22px, 3.5vw, 36px);} 
+  .topbar{display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap}
+  .controls{display:flex; gap:8px; align-items:center;}
+  select.voice{appearance:none; border:2px solid #e5e7eb; background:#fff; border-radius:12px; padding:10px 14px; font-weight:700; font-size:16px;}
+  .control-label{font-size:12px; color:#6b7280; margin-inline-start:6px;}
+  button, .choice{cursor:pointer; border:none; border-radius:14px; padding:14px 18px; font-size:20px; font-weight:700;}
+  button.primary{background:#2563eb; color:white;}
+  button.soft{background:#eef2ff; color:#3730a3;}
+  button.ghost{background:#f3f4f6; color:#111827;}
+  .grid{display:grid; gap:14px;}
+  .shelf{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .product{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:16px; border:2px solid #e5e7eb; border-radius:16px; background:white; min-height:140px; touch-action:manipulation}
+  .product .img{font-size:54px; line-height:1}
+  .product .name{font-weight:800}
+  .product .price{color:#374151; font-weight:700}
+  .basket{display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:12px; background:#fafafc; border:2px dashed #e5e7eb; border-radius:16px; min-height:84px}
+  .tag{background:#f3f4f6; border-radius:999px; padding:8px 12px; font-weight:700}
+  .tag.good{background:#e8f7ee; color:#065f46}
+  .tag.bad{background:#fee2e2; color:#7f1d1d}
+  .row{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+  .section{margin-top:16px}
+  .choices{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+  .choice{background:#f3f4f6; text-align:center; padding:18px; border:2px solid #e5e7eb; font-size:36px} 
+  .choice.correct{background:#dcfce7; border-color:#86efאק}
+  .choice.wrong{background:#fee2e2; border-color:#fecaca}
+  .pay-area{display:grid; grid-template-columns:1.2fr .8fr; gap:16px}
+  .till{background:#f8fafc; border-radius:16px; padding:12px; border:2px solid #e5e7eb; min-height:160px}
+  .coins{display:flex; gap:10px; flex-wrap:wrap}
+  .coin{width:72px; height:72px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #fff7d6, #f5c84b); border:3px solid #c08700; display:flex; align-items:center; justify-content:center; font-size:28px; font-weight:900; user-select:none; touch-action:none}
+  .coin[data-v="2"]{background:radial-gradient(circle at 30% 30%, #fef3c7, #f59e0b)}
+  .coin[data-v="5"]{background:radial-gradient(circle at 30% 30%, #fde68a, #f59e0b)}
+  .dropzone{margin-top:10px; background:white; border:3px dashed #9ca3af; border-radius:16px; min-height:120px; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px}
+  .pill{background:#e5e7eb; padding:6px 10px; border-radius:999px; font-weight:800}
+  .big{font-size:clamp(28px,4vw,42px);} 
+  .hidden{display:none !important}
+  .ok{color:#16a34a; font-weight:900}
+  .err{color:#dc2626; font-weight:900}
+  .list{display:flex; gap:10px; flex-wrap:wrap}
+  .list .need{background:#eef2ff; color:#1e3a8a}
+  .list .done{background:#dcfce7; color:#065f46}
+  .helper{color:#374151}
+  .footer{margin-top:10px; display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+  .vis{position:fixed; inset:0; pointer-events:none;}
+  canvas#confetti{position:fixed; inset:0; pointer-events:none}
+  #devBadge{font-size:12px; color:#64748b;}
+  #stage2 .big{font-size:clamp(30px,5vw,44px);} 
+  #exercise{margin:10px 0;}
+  .exerciseWrap{background:#ffffff; border:3px solid #e5e7eb; border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.08); padding:16px;}
+  .exerciseWrap .pics{display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:center}
+  .exerciseWrap .pic{font-size:clamp(64px,7vw,96px); line-height:1}
+  .exerciseWrap .sum{margin-top:8px; font-weight:900; text-align:center; font-size:clamp(42px,6.5vw,76px)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="card">
+    <div class="topbar">
+      <div>
+        <h1>הולכים למכולת 🛒</h1>
+        <div id="devBadge" aria-hidden="true"></div>
+      </div>
+      <div class="controls">
+        <button class="ghost" id="toggleSound" aria-pressed="true">🔊 קול: פועל</button>
+        <button class="soft" id="newRound">🔁 משחק חדש</button>
+        <label class="control-label" for="voiceSelect">קול:</label>
+        <select id="voiceSelect" class="voice" aria-label="בחירת קול דיבור"></select>
+        <button class="ghost" id="testVoice" title="השמע דוגמא">▶️ בדיקת קול</button>
+      </div>
+    </div>
+
+    <!-- שלב 1: מדפים + עגלה -->
+    <div id="stage1">
+      <div class="section">
+        <div class="row">
+          <div class="tag">📝 רשימת קניות:</div>
+          <div id="needList" class="list"></div>
+        </div>
+        <div class="helper">בחרו מוצרים לפי הרשימה ושימו בעגלה 🛒</div>
+      </div>
+      <div class="section grid shelf" id="shelf"></div>
+      <div class="section">
+        <div class="row"><div class="tag">🛒 עגלה:</div><div id="basket" class="basket cart"><div class="handle"></div></div></div>
+        <div class="footer">
+          <span id="progressText" class="pill">סבב 1 מתוך 5 · התקדמות: 0%</span>
+          <span id="stage1Msg"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- שלב 2: תרגיל + תשובות -->
+    <div id="stage2" class="hidden">
+      <div class="section">
+        <div class="big">כמה זה עולה? הסתכלו על המוצרים והמחירים וחברו אותם:</div>
+        <div id="exercise"></div>
+        <div class="choices" id="choices"></div>
+        <div class="footer"><span id="stage2Msg"></span></div>
+      </div>
+    </div>
+
+    <!-- שלב 3: קופה ותשלום -->
+    <div id="stage3" class="hidden">
+      <div class="section pay-area">
+        <div class="till">
+          <div class="big">🧾 קופה – לסכום: <span id="payTarget" class="ok"></span> ₪</div>
+          <div class="dropzone" id="dropzone" aria-label="אזור תשלום" role="region"></div>
+          <div class="row" style="margin-top:8px"><div>שילמתם עד כה:</div> <div id="paidSoFar" class="pill">0 ₪</div></div>
+        </div>
+        <div>
+          <div style="font-weight:800; margin-bottom:8px">מטבעות:</div>
+          <div class="coins" id="coins"></div>
+          <div class="footer"><span id="stage3Msg"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- שלב 4: סיום -->
+    <div id="stageEnd" class="hidden">
+      <div class="section" style="text-align:center;">
+        <div class="big">🎉 כל הכבוד! סיימתם 5 סבבים!</div>
+        <div style="margin:10px 0 18px; font-weight:700">רוצים להתחיל שוב?</div>
+        <button class="primary" id="restart">התחילו מחדש</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+<div id="vis" class="vis"></div>
+<script>
+// ===== נתוני מוצרים =====
+const PRODUCTS = [
+  { id:'apple',   name:'תפוח',   price:1, emoji:'🍎' },
+  { id:'bread',   name:'לחם',    price:2, emoji:'🍞' },
+  { id:'milk',    name:'חלב',    price:5, emoji:'🥛' },
+  { id:'cookies', name:'עוגיות', price:2, emoji:'🍪' },
+  { id:'choco',   name:'שוקו',   price:5, emoji:'🧋' },
+  { id:'eggs',    name:'ביצים',  price:2, emoji:'🥚' }
+];
+const PRODUCT_IDS = new Set(PRODUCTS.map(p=>p.id));
+const COIN_VALUES = [1,1,1,2,2,5,5];
+
+// ===== מצב משחק =====
+let state = {
+  need: {},
+  have: {},
+  total: 0,
+  sound: true,
+  round: 0,
+  maxRounds: 5,
+  voiceName: localStorage.getItem('store.voiceName') || ''
+};
+
+// ===== עזרי DOM =====
+const el = sel => document.querySelector(sel);
+const stage1 = el('#stage1');
+const stage2 = el('#stage2');
+const stage3 = el('#stage3');
+const stageEnd = el('#stageEnd');
+const shelf = el('#shelf');
+const basket = el('#basket');
+const needList = el('#needList');
+const progressText = el('#progressText');
+const stage1Msg = el('#stage1Msg');
+const stage2Msg = el('#stage2Msg');
+const stage3Msg = el('#stage3Msg');
+const exerciseBox = el('#exercise');
+const devBadge = el('#devBadge');
+
+// ===== דיבור – בחירת קול =====
+let cachedVoices = [];
+const voiceSelect = document.getElementById('voiceSelect');
+function refreshVoices(){
+  cachedVoices = (window.speechSynthesis?.getVoices?.() || []).slice().sort((a,b)=>{
+    const ah = a.lang?.toLowerCase().startsWith('he');
+    const bh = b.lang?.toLowerCase().startsWith('he');
+    if(ah!==bh) return ah? -1: 1;
+    return (a.name||'').localeCompare(b.name||'');
+  });
+  populateVoiceSelect();
+}
+window.speechSynthesis?.addEventListener?.('voiceschanged', refreshVoices);
+let _voiceTries = 0; (function waitVoices(){
+  refreshVoices();
+  if(cachedVoices.length===0 && _voiceTries<10){ _voiceTries++; setTimeout(waitVoices, 250); }
+})();
+
+function populateVoiceSelect(){
+  if(!voiceSelect) return;
+  const prev = state.voiceName;
+  voiceSelect.innerHTML='';
+  cachedVoices.forEach(v=>{
+    const opt = document.createElement('option');
+    opt.value = v.name; opt.textContent = `${v.name} • ${v.lang}`;
+    voiceSelect.appendChild(opt);
+  });
+  let target = prev;
+  if(!target || !cachedVoices.find(v=>v.name===target)){
+    const he = cachedVoices.find(v=> v.lang?.toLowerCase().startsWith('he'));
+    target = he? he.name : (cachedVoices[0]?.name || '');
+  }
+  state.voiceName = target;
+  if(target) voiceSelect.value = target;
+}
+
+function speak(text){
+  if(!state.sound) return;
+  try{
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'he-IL';
+    u.rate = 0.85;
+    u.pitch = 1.05;
+    let v = cachedVoices.find(v=> v.name===state.voiceName);
+    if(!v) v = cachedVoices.find(v=> v.lang?.toLowerCase().startsWith('he'));
+    if(v) { u.voice = v; u.lang = v.lang || u.lang; }
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  }catch(e){ }
+}
+
+function ding(){
+  if(!state.sound) return;
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type='triangle'; o.frequency.setValueAtTime(880, ctx.currentTime);
+    g.gain.setValueAtTime(0.001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime+0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.35);
+    o.connect(g).connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime+0.4);
+  }catch(e){}
+}
+
+// ===== קונפטי =====
+const cfCanvas = document.getElementById('confetti');
+const cfx = cfCanvas.getContext('2d');
+let particles=[]; let raf;
+function launchConfetti(){
+  cancelAnimationFrame(raf); resizeCanvas();
+  particles = Array.from({length:160}, ()=>({
+    x:Math.random()*cfCanvas.width,
+    y:-20-Math.random()*200,
+    s:8+Math.random()*10,
+    r:Math.random()*Math.PI,
+    v:2+Math.random()*3,
+    w:(Math.random()*2-1)*0.05,
+    col:`hsl(${~~(Math.random()*360)},95%,60%)`
+  }));
+  (function frame(){
+    cfx.clearRect(0,0,cfCanvas.width,cfCanvas.height);
+    particles.forEach(p=>{ p.y+=p.v; p.r+=p.w; cfx.save(); cfx.translate(p.x,p.y); cfx.rotate(p.r); cfx.fillStyle=p.col; cfx.fillRect(-p.s/2,-p.s/2,p.s,p.s); cfx.restore(); });
+    raf = requestAnimationFrame(frame);
+  })();
+  setTimeout(()=>{cancelAnimationFrame(raf); cfx.clearRect(0,0,cfCanvas.width,cfCanvas.height);}, 1500);
+}
+function resizeCanvas(){ cfCanvas.width = innerWidth; cfCanvas.height = innerHeight; }
+addEventListener('resize', resizeCanvas);
+
+// ===== עזר =====
+function getProductById(id){ return PRODUCTS.find(x=>x.id===id) || null; }
+function showStage(n){
+  stage1.classList.toggle('hidden', n!==1);
+  stage2.classList.toggle('hidden', n!==2);
+  stage3.classList.toggle('hidden', n!==3);
+  stageEnd.classList.toggle('hidden', n!==4);
+}
+function shuffle(a){
+  const arr=a.slice();
+  for(let i=arr.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+  return arr;
+}
+
+// ===== סבב חדש =====
+function newRound(){
+  if(state.round >= state.maxRounds){
+    showStage(4); // סיום
+    return;
+  }
+  const n = 2 + Math.floor(Math.random()*2); // 2 או 3 פריטים
+  const items = shuffle(PRODUCTS).slice(0,n).filter(Boolean);
+  state.need={}; state.have={};
+  items.forEach(p=>{ if(p && p.id) state.need[p.id] = 1; });
+  state.total = Object.entries(state.need).reduce((s,[id,qty])=> s + (getProductById(id)?.price||0)*qty, 0);
+
+  renderShelf(); renderNeed(); renderBasket();
+  progressText.textContent = `סבב ${state.round+1} מתוך ${state.maxRounds} · התקדמות: 0%`;
+  stage1Msg.textContent = '';
+  stage2Msg.textContent = '';
+  stage3Msg.textContent = '';
+  showStage(1);
+  speak('בואו נבחר מהרשימה ונשים בעגלה.');
+}
+
+function renderShelf(){
+  shelf.innerHTML='';
+  PRODUCTS.forEach(p=>{
+    const card = document.createElement('button');
+    card.className='product';
+    card.setAttribute('aria-label', `הוסף ${p.name}`);
+    card.innerHTML = `<div class="img">${p.emoji}</div><div class="name">${p.name}</div><div class="price">${p.price} ₪</div>`;
+    card.addEventListener('click',()=> addToBasket(p.id));
+    shelf.appendChild(card);
+  });
+}
+
+function renderNeed(){
+  needList.innerHTML='';
+  for(const [id,qty] of Object.entries(state.need)){
+    const p = getProductById(id); if(!p) continue;
+    const done = (state.have[id]||0) >= qty;
+    const tag = document.createElement('div');
+    tag.className = 'tag ' + (done?'done':'need');
+    tag.textContent = p.name;
+    needList.appendChild(tag);
+  }
+}
+
+function renderBasket(){
+  basket.innerHTML='';
+  let neededTotal = 0, haveTotal = 0;
+  Object.values(state.need).forEach(q=> neededTotal += q);
+  Object.values(state.have).forEach(q=> haveTotal += q);
+  for(const [id,qty] of Object.entries(state.have)){
+    const p = getProductById(id); if(!p) continue;
+    const chip = document.createElement('div'); chip.className='tag'; chip.textContent = `${p.name}${qty>1?` × ${qty}`:''}`; basket.appendChild(chip);
+  }
+  const prog = Math.min(100, Math.round((haveTotal/Math.max(1,neededTotal))*100));
+  progressText.textContent = `סבב ${state.round+1} מתוך ${state.maxRounds} · התקדמות: ${prog}%`;
+  if(prog===100){
+    stage1Msg.innerHTML = `<span class="ok">כל הכבוד! סיימנו לקנות.</span>`;
+    ding(); speak('כל הכבוד! סיימנו לקנות.');
+    setTimeout(()=> goToStage2(), 600);
+  }
+}
+
+function addToBasket(id){
+  if(!PRODUCT_IDS.has(id)) { stage1Msg.innerHTML = `<span class="err">מוצר לא ידוע.</span>`; return; }
+  const needQty = state.need[id]||0;
+  const haveQty = state.have[id]||0;
+  if(!needQty){ stage1Msg.innerHTML = `<span class="err">לא צריך את זה עכשיו.</span>`; speak('לא צריך את זה עכשיו'); return; }
+  if(haveQty >= needQty){ stage1Msg.innerHTML = `<span class="err">יש מספיק מזה.</span>`; speak('יש מספיק, בואו נמשיך'); return; }
+  state.have[id] = haveQty + 1; renderNeed(); renderBasket();
+}
+
+// ===== שלב 2 =====
+function goToStage2(){
+  buildExercise();
+  const correct = state.total;
+  const opts = new Set([correct]);
+  while(opts.size<3){
+    const delta = 1 + Math.floor(Math.random()*4);
+    const sign = Math.random()<0.5 ? -1 : 1;
+    const v = Math.max(1, correct + sign*delta);
+    opts.add(v);
+  }
+  const arr=[...opts]; shuffle(arr);
+  const box = el('#choices'); box.innerHTML='';
+  arr.forEach(v=>{
+    const b = document.createElement('button');
+    b.className='choice'; b.textContent = `${v} ₪`;
+    b.addEventListener('click',()=>{
+      if(v===correct){
+        b.classList.add('correct');
+        stage2Msg.innerHTML = `<span class=\"ok\">כל הכבוד! עוברים לקופה.</span>`;
+        ding(); launchConfetti(); speak('יופי! לקופה');
+        setTimeout(()=> goToStage3(), 900);
+      }else{
+        b.classList.add('wrong');
+        stage2Msg.innerHTML = `<span class=\"err\">כמעט! נסו שוב.</span>`; speak('כמעט, נסו שוב');
+      }
+    });
+    box.appendChild(b);
+  });
+  showStage(2);
+}
+
+function buildExercise(){
+  if(!exerciseBox) return;
+  const pictos=[]; const prices=[];
+  for(const [id] of Object.entries(state.need)){
+    const p = getProductById(id); if(!p) continue;
+    pictos.push(`<span class=\"pic\" title=\"${p.name}\">${p.emoji}</span>`);
+    prices.push(String(p.price));
+  }
+  const line1 = pictos.join(' + ');
+  const line2 = prices.join(' + ') + ' = ?';
+  exerciseBox.innerHTML = `<div class=\"exerciseWrap\"><div class=\"pics\">${line1}</div><div class=\"sum\">${line2}</div></div>`;
+}
+
+// ===== שלב 3 =====
+function goToStage3(){
+  el('#payTarget').textContent = state.total;
+  const cz = el('#dropzone'); cz.innerHTML=''; cz.dataset.sum = '0';
+  el('#paidSoFar').textContent = '0 ₪';
+  const coinsBox = el('#coins'); coinsBox.innerHTML='';
+  COIN_VALUES.forEach(v=> coinsBox.appendChild(makeCoin(v)) );
+  showStage(3);
+}
+
+function makeCoin(v){
+  const div = document.createElement('div');
+  div.className='coin'; div.textContent = v; div.setAttribute('data-v', v);
+  div.setAttribute('draggable', true);
+  div.addEventListener('dragstart', e=>{ e.dataTransfer.setData('text/plain', String(v)); });
+  // טאצ'
+  div.addEventListener('touchstart', e=>{
+    const clone = div.cloneNode(true);
+    clone.style.position='fixed'; clone.style.zIndex=9999; clone.style.transform='translate(-50%,-50%)';
+    document.body.appendChild(clone);
+    const move=(ev)=>{ const t = ev.touches[0]; clone.style.left=t.clientX+'px'; clone.style.top=t.clientY+'px'; };
+    const end=(ev)=>{ document.body.removeChild(clone); const t = ev.changedTouches[0]; const elUnder = document.elementFromPoint(t.clientX, t.clientY); if(elUnder && elUnder.id==='dropzone'){ addCoinToDrop(v); } window.removeEventListener('touchmove', move); window.removeEventListener('touchend', end); };
+    window.addEventListener('touchmove', move, {passive:true});
+    window.addEventListener('touchend', end);
+  }, {passive:true});
+  return div;
+}
+
+const dropzone = el('#dropzone');
+dropzone.addEventListener('dragover', e=> e.preventDefault());
+dropzone.addEventListener('drop', e=>{ e.preventDefault(); const v = parseInt(e.dataTransfer.getData('text/plain'),10); addCoinToDrop(v); });
+
+function addCoinToDrop(v){
+  const pill = document.createElement('div'); pill.className='pill'; pill.textContent = v + ' ₪';
+  dropzone.appendChild(pill);
+  const sum = (parseInt(dropzone.dataset.sum||'0',10) + v);
+  dropzone.dataset.sum = String(sum);
+  el('#paidSoFar').textContent = sum + ' ₪';
+  checkPayment(sum);
+}
+
+function checkPayment(sum){
+  const target = state.total;
+  if(sum===target){
+    stage3Msg.innerHTML = `<span class="ok">תשלום הושלם! קנייה מוצלחת 🛒</span>`;
+    ding(); launchConfetti(); speak('מצוין! סיימנו');
+    state.round += 1;
+    setTimeout(()=> newRound(), 1000);
+  }else if(sum>target){
+    stage3Msg.innerHTML = `<span class="err">שילמנו יותר מדי. נסו שוב בסיבוב הבא.</span>`;
+  }else{
+    stage3Msg.textContent = 'המשיכו להוסיף מטבעות.';
+  }
+}
+
+// ===== בדיקות אוטומטיות =====
+function runSelfTests(){
+  const results=[];
+  (function(){ // shuffle
+    const src=[...Array(10)].map((_,i)=>i);
+    const out=shuffle(src);
+    results.push({name:'shuffle', pass: out.length===src.length && src.every(v=>out.includes(v))});
+  })();
+  (function(){ // newRound integrity
+    state.round=0; newRound();
+    const ids=Object.keys(state.need);
+    const valid=ids.length>=2 && ids.length<=3 && ids.every(id=>PRODUCT_IDS.has(id));
+    const recompute=ids.reduce((s,id)=> s+(getProductById(id)?.price||0),0);
+    results.push({name:'state', pass: valid && recompute===state.total});
+  })();
+  (function(){ // elements exist
+    const ids=['newRound','toggleSound','testVoice','voiceSelect','restart'];
+    const ok = ids.every(id => !!document.getElementById(id));
+    results.push({name:'controls-exist', pass: ok});
+  })();
+  (function(){ // speak() safety
+    const prev = state.sound; state.sound = false; let pass=true;
+    try { speak('בדיקת קול'); } catch(e){ pass=false; }
+    state.sound = prev; results.push({name:'speak-safety', pass});
+  })();
+  const badge = results.every(r=>r.pass) ? 'בדיקות: עברו ✔️' : 'בדיקות: נכשלו ❌';
+  if(devBadge) devBadge.textContent = badge;
+  console.table(results);
+}
+
+// ===== אירועים =====
+el('#newRound').addEventListener('click', ()=>{ state.round=0; newRound(); });
+voiceSelect?.addEventListener('change', (e)=>{ state.voiceName = e.target.value; localStorage.setItem('store.voiceName', state.voiceName); speak('שלום! זה הקול שנבחר.'); });
+el('#testVoice').addEventListener('click', ()=>{ speak('שלום! זה הקול שנבחר.'); });
+el('#toggleSound').addEventListener('click', (e)=>{ state.sound=!state.sound; e.currentTarget.textContent = state.sound ? '🔊 קול: פועל' : '🔇 קול: כבוי'; e.currentTarget.setAttribute('aria-pressed', String(state.sound)); });
+el('#restart').addEventListener('click', ()=>{ state.round=0; showStage(1); newRound(); });
+
+// ===== התחלה =====
+resizeCanvas();
+runSelfTests(); // מפעיל גם סבב ראשון
+</script>
+</body>
+</html>
